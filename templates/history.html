@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="LinkSniff Scan History – Browse all previously scanned URLs from the persistent database." />
+  <title>LinkSniff – Scan History</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg: #0b0f1a; --surface: #111827; --surface2: #1a2235;
+      --border: rgba(255,255,255,0.07); --text: #e2e8f0; --muted: #8b95a8;
+      --accent: #6366f1; --accent2: #818cf8;
+      --danger: #ef4444; --warning: #f59e0b; --success: #10b981;
+      --radius: 14px; --radius-sm: 8px;
+      --shadow: 0 8px 32px rgba(0,0,0,0.45);
+    }
+    body {
+      font-family: 'Inter', sans-serif;
+      background: var(--bg); color: var(--text);
+      min-height: 100vh; overflow-x: hidden;
+    }
+    body::before {
+      content: '';
+      position: fixed; inset: 0;
+      background-image:
+        linear-gradient(rgba(99,102,241,0.04) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(99,102,241,0.04) 1px, transparent 1px);
+      background-size: 40px 40px;
+      pointer-events: none; z-index: 0;
+    }
+    .page-wrapper { position: relative; z-index: 1; max-width: 1400px; margin: 0 auto; padding: 0 24px 60px; }
+
+    /* Navbar */
+    .navbar { display: flex; align-items: center; justify-content: space-between; padding: 20px 0; border-bottom: 1px solid var(--border); margin-bottom: 36px; animation: fadeDown .5s ease both; }
+    .brand { display: flex; align-items: center; gap: 12px; text-decoration: none; }
+    .brand-icon { width: 40px; height: 40px; background: linear-gradient(135deg, var(--accent), #a78bfa); border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 18px; }
+    .brand-name { font-size: 20px; font-weight: 700; background: linear-gradient(135deg, #e2e8f0, var(--accent2)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
+    .nav-links { display: flex; align-items: center; gap: 6px; }
+    .nav-link { display: flex; align-items: center; gap: 7px; padding: 8px 16px; border-radius: var(--radius-sm); text-decoration: none; color: var(--muted); font-size: 14px; font-weight: 500; transition: all .2s; border: 1px solid transparent; }
+    .nav-link:hover, .nav-link.active { background: rgba(99,102,241,0.12); color: var(--text); border-color: rgba(99,102,241,0.3); }
+    .nav-link.active { color: var(--accent2); }
+
+    /* Header */
+    .page-header { margin-bottom: 28px; animation: fadeUp .5s .1s ease both; }
+    .page-header-row { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+    .page-header h1 { font-size: 28px; font-weight: 800; background: linear-gradient(135deg, #fff, var(--accent2)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; margin-bottom: 6px; }
+    .page-header p { font-size: 14px; color: var(--muted); }
+    .header-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+    .btn { display: flex; align-items: center; gap: 8px; padding: 9px 18px; border-radius: var(--radius-sm); font-size: 13.5px; font-weight: 600; cursor: pointer; transition: all .2s; font-family: inherit; border: 1px solid; }
+    .btn-primary { background: rgba(99,102,241,0.15); border-color: rgba(99,102,241,0.35); color: var(--accent2); }
+    .btn-primary:hover { background: rgba(99,102,241,0.28); transform: translateY(-1px); }
+    .btn-danger { background: rgba(239,68,68,0.1); border-color: rgba(239,68,68,0.25); color: var(--danger); }
+    .btn-danger:hover { background: rgba(239,68,68,0.2); transform: translateY(-1px); }
+
+    /* Stats row */
+    .stats-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 24px; animation: fadeUp .5s .15s ease both; }
+    .mini-stat { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 18px 20px; position: relative; overflow: hidden; }
+    .mini-stat::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px; }
+    .mini-stat.total::before   { background: linear-gradient(90deg, var(--accent), var(--accent2)); }
+    .mini-stat.danger::before  { background: var(--danger); }
+    .mini-stat.warning::before { background: var(--warning); }
+    .mini-stat.success::before { background: var(--success); }
+    .mini-stat-icon { font-size: 20px; margin-bottom: 10px; }
+    .mini-stat.total   .mini-stat-icon { color: var(--accent2); }
+    .mini-stat.danger  .mini-stat-icon { color: var(--danger); }
+    .mini-stat.warning .mini-stat-icon { color: var(--warning); }
+    .mini-stat.success .mini-stat-icon { color: var(--success); }
+    .mini-stat-value { font-size: 28px; font-weight: 800; line-height: 1; margin-bottom: 4px; letter-spacing: -0.5px; }
+    .mini-stat.total   .mini-stat-value { color: var(--accent2); }
+    .mini-stat.danger  .mini-stat-value { color: var(--danger); }
+    .mini-stat.warning .mini-stat-value { color: var(--warning); }
+    .mini-stat.success .mini-stat-value { color: var(--success); }
+    .mini-stat-label { font-size: 12.5px; color: var(--muted); font-weight: 500; }
+
+    /* Filters */
+    .filters-bar { display: flex; align-items: center; gap: 12px; margin-bottom: 20px; flex-wrap: wrap; animation: fadeUp .5s .2s ease both; }
+    .search-wrap { position: relative; flex: 1; min-width: 220px; }
+    .search-wrap i { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--muted); font-size: 14px; pointer-events: none; }
+    .search-input { width: 100%; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 9px 12px 9px 36px; color: var(--text); font-size: 14px; font-family: inherit; outline: none; transition: border-color .2s; }
+    .search-input:focus { border-color: rgba(99,102,241,0.4); }
+    .search-input::placeholder { color: var(--muted); }
+    .filter-select { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 9px 12px; color: var(--text); font-size: 13.5px; font-family: inherit; outline: none; cursor: pointer; }
+    .filter-select:focus { border-color: rgba(99,102,241,0.4); }
+
+    /* Table card */
+    .table-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; animation: fadeUp .5s .25s ease both; }
+    .table-card-header { display: flex; align-items: center; justify-content: space-between; padding: 16px 22px; border-bottom: 1px solid var(--border); }
+    .table-card-title { font-size: 15px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+    .table-card-title i { color: var(--accent2); }
+    .table-count { font-size: 12px; background: rgba(99,102,241,0.12); color: var(--accent2); border: 1px solid rgba(99,102,241,0.2); border-radius: 20px; padding: 3px 10px; font-weight: 600; }
+
+    .table-wrap { overflow-x: auto; }
+    .history-table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+    .history-table thead tr { background: rgba(255,255,255,0.03); }
+    .history-table th { padding: 10px 16px; text-align: left; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); border-bottom: 1px solid var(--border); white-space: nowrap; }
+    .history-table td { padding: 12px 16px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+    .history-table tbody tr { transition: background .15s; }
+    .history-table tbody tr:hover { background: rgba(99,102,241,0.05); }
+    .history-table tbody tr:last-child td { border-bottom: none; }
+
+    .ts-cell  { color: var(--muted); font-size: 12px; white-space: nowrap; }
+    .url-cell { max-width: 260px; font-family: 'Courier New', monospace; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--accent2); }
+    .src-cell { font-size: 12px; color: var(--muted); max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+    .risk-badge { display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border-radius: 20px; font-size: 11.5px; font-weight: 700; white-space: nowrap; }
+    .risk-high   { background: rgba(239,68,68,0.12); color: var(--danger); }
+    .risk-medium { background: rgba(245,158,11,0.12); color: var(--warning); }
+    .risk-low    { background: rgba(16,185,129,0.12); color: var(--success); }
+
+    .score-pill { display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: 20px; font-size: 11.5px; font-weight: 600; }
+    .score-high   { background: rgba(239,68,68,0.1); color: var(--danger); }
+    .score-medium { background: rgba(245,158,11,0.1); color: var(--warning); }
+    .score-low    { background: rgba(16,185,129,0.1); color: var(--success); }
+    .score-na     { background: rgba(139,149,168,0.1); color: var(--muted); }
+
+    .features-pill { display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; background: rgba(99,102,241,0.1); border: 1px solid rgba(99,102,241,0.2); border-radius: 20px; font-size: 11.5px; color: var(--accent2); cursor: default; }
+
+    .del-btn { width: 28px; height: 28px; border: 1px solid var(--border); background: transparent; border-radius: 6px; cursor: pointer; color: var(--muted); display: flex; align-items: center; justify-content: center; transition: all .2s; }
+    .del-btn:hover { border-color: var(--danger); color: var(--danger); background: rgba(239,68,68,0.1); }
+
+    /* Pagination */
+    .pagination { display: flex; align-items: center; justify-content: space-between; padding: 14px 22px; border-top: 1px solid var(--border); }
+    .page-info { font-size: 13px; color: var(--muted); }
+    .page-btns { display: flex; gap: 6px; }
+    .page-btn { width: 32px; height: 32px; border-radius: 6px; border: 1px solid var(--border); background: transparent; color: var(--muted); cursor: pointer; font-size: 13px; font-family: inherit; transition: all .2s; display: flex; align-items: center; justify-content: center; }
+    .page-btn:hover, .page-btn.active { background: rgba(99,102,241,0.15); color: var(--accent2); border-color: rgba(99,102,241,0.3); }
+    .page-btn:disabled { opacity: .35; cursor: not-allowed; }
+
+    /* Empty */
+    .empty-state { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 70px 20px; color: var(--muted); text-align: center; }
+    .empty-state i { font-size: 52px; margin-bottom: 16px; color: rgba(99,102,241,0.3); }
+    .empty-state h3 { font-size: 18px; margin-bottom: 8px; color: var(--text); }
+
+    /* Confirm modal */
+    .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.7); z-index: 100; align-items: center; justify-content: center; }
+    .modal-overlay.open { display: flex; }
+    .modal { background: var(--surface2); border: 1px solid var(--border); border-radius: var(--radius); padding: 28px; max-width: 380px; width: 90%; }
+    .modal h3 { font-size: 17px; margin-bottom: 10px; }
+    .modal p { font-size: 13.5px; color: var(--muted); margin-bottom: 22px; line-height: 1.6; }
+    .modal-actions { display: flex; gap: 10px; justify-content: flex-end; }
+
+    @keyframes fadeDown { from { opacity:0; transform: translateY(-16px); } to { opacity:1; transform: none; } }
+    @keyframes fadeUp   { from { opacity:0; transform: translateY(20px); }  to { opacity:1; transform: none; } }
+
+    @media (max-width: 900px) {
+      .stats-row { grid-template-columns: repeat(2, 1fr); }
+    }
+    @media (max-width: 600px) {
+      .stats-row { grid-template-columns: 1fr 1fr; }
+      .nav-link span { display: none; }
+      .history-table th:nth-child(3),
+      .history-table td:nth-child(3),
+      .history-table th:nth-child(6),
+      .history-table td:nth-child(6) { display: none; }
+    }
+  </style>
+</head>
+<body>
+<div class="page-wrapper">
+
+  <!-- Navbar -->
+  <nav class="navbar">
+    <a href="/" class="brand">
+      <div class="brand-icon"><i class="fas fa-shield-virus"></i></div>
+      <span class="brand-name">LinkSniff</span>
+    </a>
+    <div class="nav-links">
+      <a href="/" class="nav-link"><i class="fas fa-home"></i><span>Home</span></a>
+      <a href="/dashboard" class="nav-link"><i class="fas fa-chart-bar"></i><span>Dashboard</span></a>
+      <a href="/url-scanner" class="nav-link"><i class="fas fa-search"></i><span>URL Scanner</span></a>
+      <a href="/history" class="nav-link active"><i class="fas fa-history"></i><span>History</span></a>
+    </div>
+  </nav>
+
+  <!-- Page Header -->
+  <div class="page-header">
+    <div class="page-header-row">
+      <div>
+        <h1><i class="fas fa-database" style="font-size:22px;margin-right:10px;color:#818cf8;"></i>Scan History</h1>
+        <p>All phishing scan results stored in the database</p>
+      </div>
+      <div class="header-actions">
+        <button class="btn btn-primary" onclick="exportCSV()"><i class="fas fa-file-csv"></i> Export CSV</button>
+        <button class="btn btn-danger" onclick="openClearModal()"><i class="fas fa-trash-alt"></i> Clear All</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Stats -->
+  <div class="stats-row">
+    <div class="mini-stat total">
+      <div class="mini-stat-icon"><i class="fas fa-shield-alt"></i></div>
+      <div class="mini-stat-value" id="stat-total">0</div>
+      <div class="mini-stat-label">Total Records</div>
+    </div>
+    <div class="mini-stat danger">
+      <div class="mini-stat-icon"><i class="fas fa-radiation-alt"></i></div>
+      <div class="mini-stat-value" id="stat-high">0</div>
+      <div class="mini-stat-label">High Risk</div>
+    </div>
+    <div class="mini-stat warning">
+      <div class="mini-stat-icon"><i class="fas fa-exclamation-triangle"></i></div>
+      <div class="mini-stat-value" id="stat-medium">0</div>
+      <div class="mini-stat-label">Medium Risk</div>
+    </div>
+    <div class="mini-stat success">
+      <div class="mini-stat-icon"><i class="fas fa-check-circle"></i></div>
+      <div class="mini-stat-value" id="stat-low">0</div>
+      <div class="mini-stat-label">Low Risk</div>
+    </div>
+  </div>
+
+  <!-- Filters -->
+  <div class="filters-bar">
+    <div class="search-wrap">
+      <i class="fas fa-search"></i>
+      <input type="text" id="search-input" class="search-input" placeholder="Search by URL or source..." oninput="applyFilters()" />
+    </div>
+    <select id="risk-filter" class="filter-select" onchange="applyFilters()">
+      <option value="all">All Risk Levels</option>
+      <option value="high">High Risk (≥70%)</option>
+      <option value="medium">Medium Risk (40–69%)</option>
+      <option value="low">Low Risk (&lt;40%)</option>
+    </select>
+    <select id="sort-filter" class="filter-select" onchange="applyFilters()">
+      <option value="newest">Newest First</option>
+      <option value="oldest">Oldest First</option>
+      <option value="risk-desc">Highest Risk First</option>
+      <option value="risk-asc">Lowest Risk First</option>
+    </select>
+  </div>
+
+  <!-- Table Card -->
+  <div class="table-card">
+    <div class="table-card-header">
+      <div class="table-card-title"><i class="fas fa-table"></i> Records</div>
+      <span class="table-count" id="result-count">0 results</span>
+    </div>
+    <div class="table-wrap">
+      <table class="history-table">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Timestamp</th>
+            <th>Source PDF</th>
+            <th>URL</th>
+            <th>Heuristic</th>
+            <th>AI Score</th>
+            <th>Level</th>
+            <th>Features</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody id="history-tbody"></tbody>
+      </table>
+    </div>
+    <div class="pagination" id="pagination-bar" style="display:none;">
+      <span class="page-info" id="page-info"></span>
+      <div class="page-btns" id="page-btns"></div>
+    </div>
+  </div>
+
+</div>
+
+<!-- Clear Confirm Modal -->
+<div class="modal-overlay" id="clear-modal">
+  <div class="modal">
+    <h3>⚠️ Clear All History</h3>
+    <p>This will permanently delete all <strong id="clear-count">0</strong> scan records from the database. This action cannot be undone.</p>
+    <div class="modal-actions">
+      <button class="btn btn-primary" onclick="closeClearModal()">Cancel</button>
+      <button class="btn btn-danger" onclick="clearAll()">Yes, Delete All</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  let allData = [];
+  let filtered = [];
+  const PAGE_SIZE = 50;
+  let currentPage = 1;
+
+  function getRiskClass(pct) {
+    return pct >= 70 ? 'risk-high' : pct >= 40 ? 'risk-medium' : 'risk-low';
+  }
+  function getRiskIcon(pct) {
+    return pct >= 70 ? 'fa-radiation-alt' : pct >= 40 ? 'fa-exclamation-triangle' : 'fa-check-circle';
+  }
+  function getRiskLabel(pct) {
+    return pct >= 70 ? 'High' : pct >= 40 ? 'Medium' : 'Low';
+  }
+  function getAIClass(score) {
+    if (score < 0) return 'score-na';
+    return score >= 70 ? 'score-high' : score >= 40 ? 'score-medium' : 'score-low';
+  }
+  function formatDate(ts) {
+    const d = new Date(ts.replace(' ','T'));
+    return isNaN(d) ? ts : d.toLocaleString(undefined, { month:'short', day:'numeric', hour:'2-digit', minute:'2-digit' });
+  }
+  function animateCounter(el, target) {
+    let start = 0, step = Math.ceil(target / 40);
+    const tick = () => { start = Math.min(start + step, target); el.textContent = start; if (start < target) requestAnimationFrame(tick); };
+    requestAnimationFrame(tick);
+  }
+
+  async function loadData() {
+    try {
+      const res = await fetch('/get-history?limit=2000');
+      const data = await res.json();
+      allData = data.history || [];
+      const stats = data.statistics || {};
+
+      animateCounter(document.getElementById('stat-total'), stats.total_scans || 0);
+      animateCounter(document.getElementById('stat-high'),  stats.high_risk  || 0);
+      animateCounter(document.getElementById('stat-medium'), stats.medium_risk || 0);
+      animateCounter(document.getElementById('stat-low'),   stats.low_risk   || 0);
+
+      document.getElementById('clear-count').textContent = stats.total_scans || 0;
+      applyFilters();
+    } catch (e) {
+      document.getElementById('history-tbody').innerHTML = `<tr><td colspan="9"><div class="empty-state"><i class="fas fa-exclamation-circle"></i><h3>Error loading data</h3><p>${e.message}</p></div></td></tr>`;
+    }
+  }
+
+  function applyFilters() {
+    const q    = document.getElementById('search-input').value.toLowerCase();
+    const risk = document.getElementById('risk-filter').value;
+    const sort = document.getElementById('sort-filter').value;
+
+    filtered = allData.filter(row => {
+      if (q && !row.url.toLowerCase().includes(q) && !(row.pdf_name || '').toLowerCase().includes(q)) return false;
+      if (risk === 'high'   && row.risk_percentage < 70) return false;
+      if (risk === 'medium' && (row.risk_percentage < 40 || row.risk_percentage >= 70)) return false;
+      if (risk === 'low'    && row.risk_percentage >= 40) return false;
+      return true;
+    });
+
+    filtered.sort((a, b) => {
+      if (sort === 'oldest')    return a.id - b.id;
+      if (sort === 'risk-desc') return b.risk_percentage - a.risk_percentage;
+      if (sort === 'risk-asc')  return a.risk_percentage - b.risk_percentage;
+      return b.id - a.id; // newest
+    });
+
+    currentPage = 1;
+    renderPage();
+  }
+
+  function renderPage() {
+    const start = (currentPage - 1) * PAGE_SIZE;
+    const page  = filtered.slice(start, start + PAGE_SIZE);
+    const tbody = document.getElementById('history-tbody');
+
+    document.getElementById('result-count').textContent = `${filtered.length} result${filtered.length !== 1 ? 's' : ''}`;
+
+    if (!filtered.length) {
+      tbody.innerHTML = `<tr><td colspan="9"><div class="empty-state"><i class="fas fa-search"></i><h3>No Records Found</h3><p>Try adjusting your search or filters</p></div></td></tr>`;
+      document.getElementById('pagination-bar').style.display = 'none';
+      return;
+    }
+
+    tbody.innerHTML = page.map((row, i) => {
+      const pct  = row.risk_percentage || 0;
+      const ai   = typeof row.ai_score === 'number' ? row.ai_score : -1;
+      const feats = Object.entries(row.features || {}).filter(([,v]) => v).map(([k]) => k.replace(/_/g,' '));
+      return `
+        <tr>
+          <td style="color:var(--muted);font-size:12px;">${start + i + 1}</td>
+          <td class="ts-cell">${formatDate(row.timestamp)}</td>
+          <td class="src-cell" title="${row.pdf_name || ''}">${row.pdf_name || '<span style="color:var(--muted)">—</span>'}</td>
+          <td class="url-cell" title="${row.url}">${row.url}</td>
+          <td><strong style="font-size:14px;">${pct}%</strong></td>
+          <td>
+            ${ai >= 0
+              ? `<span class="score-pill ${getAIClass(ai)}">${ai.toFixed(1)}%</span>`
+              : `<span class="score-pill score-na">N/A</span>`}
+          </td>
+          <td><span class="risk-badge ${getRiskClass(pct)}"><i class="fas ${getRiskIcon(pct)}"></i>${getRiskLabel(pct)}</span></td>
+          <td>
+            ${feats.length
+              ? `<span class="features-pill" title="${feats.join(', ')}"><i class="fas fa-tags"></i>${feats.length} flags</span>`
+              : '<span style="color:var(--muted);font-size:12px;">None</span>'}
+          </td>
+          <td><button class="del-btn" onclick="deleteEntry(${row.id}, this)" title="Delete"><i class="fas fa-times"></i></button></td>
+        </tr>
+      `;
+    }).join('');
+
+    renderPagination();
+  }
+
+  function renderPagination() {
+    const totalPages = Math.ceil(filtered.length / PAGE_SIZE);
+    const bar  = document.getElementById('pagination-bar');
+    const info = document.getElementById('page-info');
+    const btns = document.getElementById('page-btns');
+
+    if (totalPages <= 1) { bar.style.display = 'none'; return; }
+    bar.style.display = 'flex';
+
+    const start = (currentPage - 1) * PAGE_SIZE + 1;
+    const end   = Math.min(currentPage * PAGE_SIZE, filtered.length);
+    info.textContent = `Showing ${start}–${end} of ${filtered.length}`;
+
+    let html = `<button class="page-btn" onclick="goPage(${currentPage-1})" ${currentPage===1?'disabled':''}><i class="fas fa-chevron-left"></i></button>`;
+    for (let p = Math.max(1, currentPage - 2); p <= Math.min(totalPages, currentPage + 2); p++) {
+      html += `<button class="page-btn ${p===currentPage?'active':''}" onclick="goPage(${p})">${p}</button>`;
+    }
+    html += `<button class="page-btn" onclick="goPage(${currentPage+1})" ${currentPage===totalPages?'disabled':''}><i class="fas fa-chevron-right"></i></button>`;
+    btns.innerHTML = html;
+  }
+
+  function goPage(p) {
+    const total = Math.ceil(filtered.length / PAGE_SIZE);
+    if (p < 1 || p > total) return;
+    currentPage = p;
+    renderPage();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  async function deleteEntry(id, btn) {
+    if (!confirm('Delete this record?')) return;
+    try {
+      const res = await fetch(`/history/delete/${id}`, { method: 'DELETE' });
+      if (res.ok) {
+        allData = allData.filter(r => r.id !== id);
+        applyFilters();
+      }
+    } catch (e) { alert('Delete failed: ' + e.message); }
+  }
+
+  function openClearModal() {
+    document.getElementById('clear-count').textContent = allData.length;
+    document.getElementById('clear-modal').classList.add('open');
+  }
+  function closeClearModal() {
+    document.getElementById('clear-modal').classList.remove('open');
+  }
+  async function clearAll() {
+    try {
+      const res = await fetch('/history/clear', { method: 'DELETE' });
+      if (res.ok) { allData = []; applyFilters(); closeClearModal(); loadData(); }
+    } catch (e) { alert('Clear failed: ' + e.message); }
+  }
+
+  function exportCSV() {
+    if (!allData.length) return alert('No data to export.');
+    const rows = allData.map(e => ({
+      ID: e.id, Timestamp: e.timestamp, Source: e.pdf_name || '',
+      URL: e.url, Heuristic: e.risk_percentage + '%',
+      AI_Score: e.ai_score >= 0 ? e.ai_score + '%' : 'N/A',
+      Features: Object.entries(e.features||{}).filter(([,v])=>v).map(([k])=>k).join('; ')
+    }));
+    const csv = [Object.keys(rows[0]).join(','), ...rows.map(r => Object.values(r).map(v=>`"${String(v).replace(/"/g,'""')}"`).join(','))].join('\n');
+    const a = document.createElement('a');
+    a.href = 'data:text/csv,' + encodeURIComponent(csv);
+    a.download = `linksniff_history_${new Date().toISOString().split('T')[0]}.csv`;
+    a.click();
+  }
+
+  loadData();
+</script>
+</body>
+</html>

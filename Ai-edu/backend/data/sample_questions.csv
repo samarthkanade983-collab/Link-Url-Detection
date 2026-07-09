@@ -1,0 +1,25 @@
+"""
+Sample CSV format for importing questions:
+
+question,options,correct_answer,subject,topic,difficulty,year,exam,explanation,solution_steps,tags
+"What is physics?","Study of matter|Study of motion|Study of forces|All of above","All of above","Physics","General","Easy",2024,"JEE Mains","Physics is the study of matter, motion and forces","Step 1: Define physics|Step 2: Consider all aspects","basics|definition"
+
+CSV Column Guide:
+- question: The question text
+- options: Options separated by pipes (|)
+- correct_answer: The correct option
+- subject: Physics|Chemistry|Math|Biology
+- topic: Topic name
+- difficulty: Easy|Medium|Hard
+- year: Year of exam
+- exam: JEE Mains|JEE Advanced|NEET|School
+- explanation: Explanation for the answer (optional)
+- solution_steps: Steps separated by pipes (optional)
+- tags: Tags separated by pipes (optional)
+"""
+
+question,options,correct_answer,subject,topic,difficulty,year,exam,explanation,solution_steps,tags
+"A ball is thrown upward with initial velocity 20 m/s. What is the time of flight?","2 seconds|4 seconds|3 seconds|5 seconds","4 seconds","Physics","Kinematics","Medium",2023,"JEE Mains","Using t = 2u/g where u=20 m/s and g=10 m/s²","Calculate u/g|Multiply by 2","projectile|motion|kinematic"
+"What is the valency of carbon?","2|3|4|1","4","Chemistry","Atomic Structure","Easy",2024,"NEET","Carbon has 4 valence electrons","Count valence electrons|Check periodic table","element|bonding|chemistry"
+"Solve: 2x + 5 = 15","x = 5|x = 10|x = 3|x = 7","x = 5","Math","Algebra","Easy",2024,"JEE Mains","2x = 15 - 5 = 10, so x = 5","Subtract 5 from both sides|Divide by 2","equation|algebra"
+"Which organelle produces ATP?","Nucleus|Mitochondria|Ribosome|Golgi","Mitochondria","Biology","Cell Biology","Easy",2023,"NEET","Mitochondria is the powerhouse of the cell","Recall cell biology|Check function","cell|organelle|energy"

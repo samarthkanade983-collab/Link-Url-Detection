@@ -1,0 +1,1029 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="LinkSniff Dashboard – Real-time phishing URL detection insights, scan analytics, and threat history." />
+  <title>LinkSniff – Dashboard</title>
+
+  <!-- Fonts -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+  <!-- Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+  <style>
+    /* ─── Reset & Tokens ─────────────────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:         #0b0f1a;
+      --surface:    #111827;
+      --surface2:   #1a2235;
+      --border:     rgba(255,255,255,0.07);
+      --text:       #e2e8f0;
+      --muted:      #8b95a8;
+      --accent:     #6366f1;
+      --accent2:    #818cf8;
+      --danger:     #ef4444;
+      --warning:    #f59e0b;
+      --success:    #10b981;
+      --info:       #3b82f6;
+      --radius:     14px;
+      --radius-sm:  8px;
+      --shadow:     0 8px 32px rgba(0,0,0,0.45);
+      --glow:       0 0 24px rgba(99,102,241,0.25);
+    }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* ─── Animated background grid ───────────────────────────────── */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(99,102,241,0.04) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(99,102,241,0.04) 1px, transparent 1px);
+      background-size: 40px 40px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* ─── Layout Wrapper ─────────────────────────────────────────── */
+    .page-wrapper {
+      position: relative;
+      z-index: 1;
+      max-width: 1400px;
+      margin: 0 auto;
+      padding: 0 24px 48px;
+    }
+
+    /* ─── Navbar ─────────────────────────────────────────────────── */
+    .navbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 20px 0;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 36px;
+      animation: fadeDown 0.5s ease both;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      text-decoration: none;
+    }
+
+    .brand-icon {
+      width: 40px; height: 40px;
+      background: linear-gradient(135deg, var(--accent), #a78bfa);
+      border-radius: 10px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 18px;
+      box-shadow: var(--glow);
+    }
+
+    .brand-name {
+      font-size: 20px;
+      font-weight: 700;
+      background: linear-gradient(135deg, #e2e8f0, var(--accent2));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .nav-link {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      padding: 8px 16px;
+      border-radius: var(--radius-sm);
+      text-decoration: none;
+      color: var(--muted);
+      font-size: 14px;
+      font-weight: 500;
+      transition: all 0.2s;
+      border: 1px solid transparent;
+    }
+
+    .nav-link:hover, .nav-link.active {
+      background: rgba(99,102,241,0.12);
+      color: var(--text);
+      border-color: rgba(99,102,241,0.3);
+    }
+
+    .nav-link.active { color: var(--accent2); }
+
+    /* ─── Page Header ────────────────────────────────────────────── */
+    .page-header {
+      margin-bottom: 32px;
+      animation: fadeUp 0.5s 0.1s ease both;
+    }
+
+    .page-header h1 {
+      font-size: 30px;
+      font-weight: 800;
+      background: linear-gradient(135deg, #fff, var(--accent2));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      margin-bottom: 6px;
+    }
+
+    .page-header p { font-size: 15px; color: var(--muted); }
+
+    .page-header-row {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .refresh-btn {
+      display: flex; align-items: center; gap: 8px;
+      padding: 10px 20px;
+      background: rgba(99,102,241,0.15);
+      border: 1px solid rgba(99,102,241,0.35);
+      border-radius: var(--radius-sm);
+      color: var(--accent2);
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+      font-family: inherit;
+    }
+
+    .refresh-btn:hover {
+      background: rgba(99,102,241,0.28);
+      transform: translateY(-1px);
+      box-shadow: var(--glow);
+    }
+
+    .refresh-btn.spinning i { animation: spin 0.8s linear infinite; }
+
+    /* ─── Stats Row ──────────────────────────────────────────────── */
+    .stats-row {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 18px;
+      margin-bottom: 28px;
+      animation: fadeUp 0.5s 0.15s ease both;
+    }
+
+    .stat-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 22px 20px;
+      position: relative;
+      overflow: hidden;
+      transition: transform 0.25s, box-shadow 0.25s;
+    }
+
+    .stat-card::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 3px;
+      border-radius: var(--radius) var(--radius) 0 0;
+    }
+
+    .stat-card.total::before   { background: linear-gradient(90deg, var(--accent), var(--accent2)); }
+    .stat-card.danger::before  { background: linear-gradient(90deg, var(--danger), #f87171); }
+    .stat-card.warning::before { background: linear-gradient(90deg, var(--warning), #fbbf24); }
+    .stat-card.success::before { background: linear-gradient(90deg, var(--success), #34d399); }
+
+    .stat-card:hover { transform: translateY(-4px); box-shadow: var(--shadow); }
+
+    .stat-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      margin-bottom: 14px;
+    }
+
+    .stat-icon-wrap {
+      width: 44px; height: 44px;
+      border-radius: 10px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 18px;
+    }
+
+    .stat-card.total   .stat-icon-wrap { background: rgba(99,102,241,0.15); color: var(--accent2); }
+    .stat-card.danger  .stat-icon-wrap { background: rgba(239,68,68,0.15);  color: var(--danger); }
+    .stat-card.warning .stat-icon-wrap { background: rgba(245,158,11,0.15); color: var(--warning); }
+    .stat-card.success .stat-icon-wrap { background: rgba(16,185,129,0.15); color: var(--success); }
+
+    .stat-badge {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 3px 8px;
+      border-radius: 20px;
+      display: none; /* shown when there's data */
+    }
+
+    .stat-value {
+      font-size: 36px;
+      font-weight: 800;
+      line-height: 1;
+      margin-bottom: 4px;
+      letter-spacing: -1px;
+    }
+
+    .stat-card.total   .stat-value { color: var(--accent2); }
+    .stat-card.danger  .stat-value { color: var(--danger); }
+    .stat-card.warning .stat-value { color: var(--warning); }
+    .stat-card.success .stat-value { color: var(--success); }
+
+    .stat-label { font-size: 13px; color: var(--muted); font-weight: 500; margin-bottom: 12px; }
+
+    .stat-bar-wrap {
+      height: 4px;
+      background: rgba(255,255,255,0.06);
+      border-radius: 2px;
+      overflow: hidden;
+    }
+
+    .stat-bar {
+      height: 100%;
+      border-radius: 2px;
+      transition: width 1s cubic-bezier(.4,0,.2,1);
+      width: 0%;
+    }
+
+    .stat-card.total   .stat-bar { background: linear-gradient(90deg, var(--accent), var(--accent2)); }
+    .stat-card.danger  .stat-bar { background: var(--danger); }
+    .stat-card.warning .stat-bar { background: var(--warning); }
+    .stat-card.success .stat-bar { background: var(--success); }
+
+    /* ─── Charts Grid ────────────────────────────────────────────── */
+    .charts-grid {
+      display: grid;
+      grid-template-columns: 1fr 2fr;
+      gap: 20px;
+      margin-bottom: 20px;
+      animation: fadeUp 0.5s 0.2s ease both;
+    }
+
+    .charts-grid-bottom {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+      margin-bottom: 20px;
+      animation: fadeUp 0.5s 0.25s ease both;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+    }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 18px 22px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .card-title {
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .card-title i { color: var(--accent2); font-size: 14px; }
+
+    .card-actions { display: flex; gap: 8px; }
+
+    .action-btn {
+      padding: 6px 14px;
+      border-radius: var(--radius-sm);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: rgba(255,255,255,0.04);
+      color: var(--muted);
+      font-family: inherit;
+      display: flex; align-items: center; gap: 6px;
+      transition: all 0.2s;
+    }
+
+    .action-btn:hover {
+      background: rgba(99,102,241,0.15);
+      color: var(--accent2);
+      border-color: rgba(99,102,241,0.3);
+    }
+
+    .card-body { padding: 20px 22px; }
+
+    .chart-wrap {
+      position: relative;
+      height: 260px;
+    }
+
+    .chart-wrap.tall { height: 300px; }
+
+    /* ─── Feature List ───────────────────────────────────────────── */
+    .feature-list { display: flex; flex-direction: column; gap: 10px; }
+
+    .feature-item {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 14px;
+      background: rgba(255,255,255,0.03);
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      transition: background 0.2s;
+    }
+
+    .feature-item:hover { background: rgba(99,102,241,0.08); }
+
+    .feature-rank {
+      width: 22px; height: 22px;
+      background: rgba(99,102,241,0.15);
+      border-radius: 6px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--accent2);
+      flex-shrink: 0;
+    }
+
+    .feature-info { flex: 1; min-width: 0; }
+
+    .feature-name {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text);
+      margin-bottom: 4px;
+      text-transform: capitalize;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .feature-bar-bg {
+      height: 4px;
+      background: rgba(255,255,255,0.06);
+      border-radius: 2px;
+      overflow: hidden;
+    }
+
+    .feature-bar-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--accent), var(--accent2));
+      border-radius: 2px;
+      transition: width 1s cubic-bezier(.4,0,.2,1);
+      width: 0%;
+    }
+
+    .feature-count {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--muted);
+      flex-shrink: 0;
+    }
+
+    /* ─── Activity Table ─────────────────────────────────────────── */
+    .activity-card {
+      animation: fadeUp 0.5s 0.3s ease both;
+      margin-bottom: 0;
+    }
+
+    .table-wrap { overflow-x: auto; }
+
+    .history-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13.5px;
+    }
+
+    .history-table thead tr {
+      background: rgba(255,255,255,0.03);
+    }
+
+    .history-table th {
+      padding: 11px 16px;
+      text-align: left;
+      font-size: 11.5px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+
+    .history-table td {
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: middle;
+    }
+
+    .history-table tbody tr {
+      transition: background 0.15s;
+    }
+
+    .history-table tbody tr:hover { background: rgba(99,102,241,0.05); }
+    .history-table tbody tr:last-child td { border-bottom: none; }
+
+    .url-cell {
+      max-width: 280px;
+      font-family: 'Courier New', monospace;
+      font-size: 12.5px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      color: var(--accent2);
+    }
+
+    .ts-cell { color: var(--muted); font-size: 12px; white-space: nowrap; }
+
+    .risk-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 10px;
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .risk-high   { background: rgba(239,68,68,0.15);  color: var(--danger); }
+    .risk-medium { background: rgba(245,158,11,0.15); color: var(--warning); }
+    .risk-low    { background: rgba(16,185,129,0.15); color: var(--success); }
+
+    .features-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 8px;
+      background: rgba(99,102,241,0.1);
+      border: 1px solid rgba(99,102,241,0.2);
+      border-radius: 20px;
+      font-size: 11.5px;
+      color: var(--accent2);
+      cursor: default;
+      position: relative;
+    }
+
+    /* ─── Empty State ────────────────────────────────────────────── */
+    .empty-state {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 60px 20px;
+      color: var(--muted);
+      text-align: center;
+    }
+
+    .empty-state i { font-size: 48px; margin-bottom: 16px; color: rgba(99,102,241,0.3); }
+    .empty-state h3 { font-size: 17px; margin-bottom: 8px; color: var(--text); }
+    .empty-state p  { font-size: 14px; }
+
+    /* ─── Error Banner ───────────────────────────────────────────── */
+    #error-message {
+      display: none;
+      margin-bottom: 20px;
+      padding: 14px 18px;
+      background: rgba(239,68,68,0.1);
+      border: 1px solid rgba(239,68,68,0.25);
+      border-radius: var(--radius-sm);
+      color: var(--danger);
+      font-size: 14px;
+    }
+
+    /* ─── Animations ─────────────────────────────────────────────── */
+    @keyframes fadeDown { from { opacity:0; transform: translateY(-16px); } to { opacity:1; transform: none; } }
+    @keyframes fadeUp   { from { opacity:0; transform: translateY(20px); }  to { opacity:1; transform: none; } }
+    @keyframes spin     { to { transform: rotate(360deg); } }
+    @keyframes countUp { from { opacity:0; } to { opacity:1; } }
+
+    /* ─── Responsive ─────────────────────────────────────────────── */
+    @media (max-width: 1100px) {
+      .stats-row { grid-template-columns: repeat(2, 1fr); }
+      .charts-grid { grid-template-columns: 1fr; }
+    }
+
+    @media (max-width: 768px) {
+      .charts-grid-bottom { grid-template-columns: 1fr; }
+      .stats-row { grid-template-columns: 1fr 1fr; }
+      .page-header-row { flex-direction: column; align-items: flex-start; }
+      .nav-links { gap: 2px; }
+      .nav-link span { display: none; }
+    }
+
+    @media (max-width: 480px) {
+      .stats-row { grid-template-columns: 1fr; }
+      .page-wrapper { padding: 0 14px 40px; }
+    }
+  </style>
+</head>
+<body>
+<div class="page-wrapper">
+
+  <!-- ── Navbar ─────────────────────────────────────────────────── -->
+  <nav class="navbar">
+    <a href="/" class="brand">
+      <div class="brand-icon"><i class="fas fa-shield-virus"></i></div>
+      <span class="brand-name">LinkSniff</span>
+    </a>
+    <div class="nav-links">
+      <a href="/" class="nav-link"><i class="fas fa-home"></i><span>Home</span></a>
+      <a href="/dashboard" class="nav-link active"><i class="fas fa-chart-bar"></i><span>Dashboard</span></a>
+      <a href="/url-scanner" class="nav-link"><i class="fas fa-search"></i><span>URL Scanner</span></a>
+      <a href="/pdf-viewer" class="nav-link"><i class="fas fa-file-pdf"></i><span>PDF Viewer</span></a>
+    </div>
+  </nav>
+
+  <!-- ── Error Banner ───────────────────────────────────────────── -->
+  <div id="error-message"></div>
+
+  <!-- ── Page Header ───────────────────────────────────────────── -->
+  <div class="page-header">
+    <div class="page-header-row">
+      <div>
+        <h1><i class="fas fa-chart-area" style="font-size:24px;margin-right:10px;color:#818cf8;"></i>Analytics Dashboard</h1>
+        <p>Real-time phishing detection insights &amp; threat intelligence</p>
+      </div>
+      <button class="refresh-btn" id="refresh-btn" onclick="loadDashboardData()">
+        <i class="fas fa-sync-alt"></i> Refresh Data
+      </button>
+    </div>
+  </div>
+
+  <!-- ── Stats Row ─────────────────────────────────────────────── -->
+  <div class="stats-row">
+    <div class="stat-card total">
+      <div class="stat-top">
+        <div class="stat-icon-wrap"><i class="fas fa-shield-alt"></i></div>
+      </div>
+      <div class="stat-value" id="total-scans">0</div>
+      <div class="stat-label">Total URLs Scanned</div>
+      <div class="stat-bar-wrap"><div class="stat-bar" id="total-bar" style="width:100%"></div></div>
+    </div>
+
+    <div class="stat-card danger">
+      <div class="stat-top">
+        <div class="stat-icon-wrap"><i class="fas fa-radiation-alt"></i></div>
+      </div>
+      <div class="stat-value" id="high-risk-count">0</div>
+      <div class="stat-label">High Risk <span id="high-risk-percentage" style="color:var(--danger);font-weight:700;"></span></div>
+      <div class="stat-bar-wrap"><div class="stat-bar" id="high-risk-bar" style="width:0%"></div></div>
+    </div>
+
+    <div class="stat-card warning">
+      <div class="stat-top">
+        <div class="stat-icon-wrap"><i class="fas fa-exclamation-triangle"></i></div>
+      </div>
+      <div class="stat-value" id="medium-risk-count">0</div>
+      <div class="stat-label">Medium Risk <span id="medium-risk-percentage" style="color:var(--warning);font-weight:700;"></span></div>
+      <div class="stat-bar-wrap"><div class="stat-bar" id="medium-risk-bar" style="width:0%"></div></div>
+    </div>
+
+    <div class="stat-card success">
+      <div class="stat-top">
+        <div class="stat-icon-wrap"><i class="fas fa-check-circle"></i></div>
+      </div>
+      <div class="stat-value" id="low-risk-count">0</div>
+      <div class="stat-label">Low Risk <span id="low-risk-percentage" style="color:var(--success);font-weight:700;"></span></div>
+      <div class="stat-bar-wrap"><div class="stat-bar" id="low-risk-bar" style="width:0%"></div></div>
+    </div>
+  </div>
+
+  <!-- ── Charts Top Row ─────────────────────────────────────────── -->
+  <div class="charts-grid">
+    <!-- Donut: Risk Distribution -->
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title"><i class="fas fa-chart-pie"></i> Risk Distribution</div>
+      </div>
+      <div class="card-body">
+        <div class="chart-wrap"><canvas id="risk-distribution-chart"></canvas></div>
+      </div>
+    </div>
+
+    <!-- Line: Scan Trend -->
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title"><i class="fas fa-chart-line"></i> Scan Trend (Last 30 Days)</div>
+      </div>
+      <div class="card-body">
+        <div class="chart-wrap tall"><canvas id="trend-chart"></canvas></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Charts Bottom Row ──────────────────────────────────────── -->
+  <div class="charts-grid-bottom">
+    <!-- Bar: Top Phishing Features -->
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title"><i class="fas fa-bug"></i> Top Phishing Features</div>
+      </div>
+      <div class="card-body">
+        <div class="chart-wrap"><canvas id="feature-chart"></canvas></div>
+      </div>
+    </div>
+
+    <!-- List: Feature Breakdown -->
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title"><i class="fas fa-list-ol"></i> Feature Breakdown</div>
+      </div>
+      <div class="card-body">
+        <div id="feature-stats-list" class="feature-list">
+          <div class="empty-state"><i class="fas fa-layer-group"></i><h3>No Data Yet</h3><p>Scan some URLs to see feature stats</p></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Activity Table ─────────────────────────────────────────── -->
+  <div class="card activity-card">
+    <div class="card-header">
+      <div class="card-title"><i class="fas fa-history"></i> Recent Activity</div>
+      <div class="card-actions">
+        <button class="action-btn" id="export-csv"><i class="fas fa-file-csv"></i> CSV</button>
+        <button class="action-btn" id="export-pdf"><i class="fas fa-file-pdf"></i> PDF</button>
+      </div>
+    </div>
+    <div class="card-body" style="padding: 0;">
+      <div class="table-wrap">
+        <table class="history-table">
+          <thead>
+            <tr>
+              <th>Timestamp</th>
+              <th>URL</th>
+              <th>Risk Score</th>
+              <th>Risk Level</th>
+              <th>Features Detected</th>
+            </tr>
+          </thead>
+          <tbody id="history-table-body">
+            <tr>
+              <td colspan="5">
+                <div class="empty-state">
+                  <i class="fas fa-database"></i>
+                  <h3>No Scan History</h3>
+                  <p>Scanned URLs will appear here</p>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+</div><!-- /page-wrapper -->
+
+<!-- Scripts -->
+<script src="/static/js/jspdf.min.js"></script>
+<script src="/static/js/papaparse.min.js"></script>
+
+<script>
+  /* ── Global chart instances ── */
+  let riskChart = null, trendChart = null, featureChart = null;
+  let historyData = [];
+
+  /* ── Helpers ── */
+  function getRiskClass(pct) {
+    if (pct >= 70) return 'risk-high';
+    if (pct >= 40) return 'risk-medium';
+    return 'risk-low';
+  }
+  function getRiskLabel(pct) {
+    if (pct >= 70) return '<i class="fas fa-radiation-alt"></i> High';
+    if (pct >= 40) return '<i class="fas fa-exclamation-triangle"></i> Medium';
+    return '<i class="fas fa-check-circle"></i> Low';
+  }
+  function formatDate(ts) {
+    const d = new Date(ts.replace(' ', 'T'));
+    return isNaN(d) ? ts : d.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+  }
+  function animateCounter(el, target) {
+    let start = 0, step = Math.ceil(target / 40);
+    const tick = () => {
+      start = Math.min(start + step, target);
+      el.textContent = start;
+      if (start < target) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  }
+  function showError(msg) {
+    const el = document.getElementById('error-message');
+    el.textContent = msg;
+    el.style.display = 'block';
+    setTimeout(() => el.style.display = 'none', 6000);
+  }
+
+  /* ── Chart defaults ── */
+  Chart.defaults.color = '#8b95a8';
+  Chart.defaults.borderColor = 'rgba(255,255,255,0.06)';
+  Chart.defaults.font.family = "'Inter', sans-serif";
+
+  /* ── Risk Donut ── */
+  function buildRiskChart(high, medium, low) {
+    const ctx = document.getElementById('risk-distribution-chart').getContext('2d');
+    if (riskChart) riskChart.destroy();
+    riskChart = new Chart(ctx, {
+      type: 'doughnut',
+      data: {
+        labels: ['High Risk', 'Medium Risk', 'Low Risk'],
+        datasets: [{
+          data: [high, medium, low],
+          backgroundColor: ['rgba(239,68,68,0.85)', 'rgba(245,158,11,0.85)', 'rgba(16,185,129,0.85)'],
+          borderColor: ['#1a2235','#1a2235','#1a2235'],
+          borderWidth: 3,
+          hoverOffset: 8
+        }]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        cutout: '68%',
+        plugins: {
+          legend: { position: 'bottom', labels: { padding: 16, usePointStyle: true, pointStyleWidth: 10 } },
+          tooltip: { padding: 12, callbacks: { label: ctx => ` ${ctx.label}: ${ctx.parsed}` } }
+        },
+        animation: { duration: 900, easing: 'easeInOutQuart' }
+      }
+    });
+  }
+
+  /* ── Trend Line ── */
+  function buildTrendChart(byDate) {
+    const ctx = document.getElementById('trend-chart').getContext('2d');
+    if (trendChart) trendChart.destroy();
+
+    // Build last-30-days labels
+    const labels = [], data = [];
+    const now = new Date();
+    for (let i = 29; i >= 0; i--) {
+      const d = new Date(now); d.setDate(now.getDate() - i);
+      const key = d.toISOString().split('T')[0];
+      labels.push(d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }));
+      data.push(byDate[key] || 0);
+    }
+
+    const grad = ctx.createLinearGradient(0, 0, 0, 300);
+    grad.addColorStop(0, 'rgba(99,102,241,0.35)');
+    grad.addColorStop(1, 'rgba(99,102,241,0.02)');
+
+    trendChart = new Chart(ctx, {
+      type: 'line',
+      data: {
+        labels,
+        datasets: [{
+          label: 'Scans',
+          data,
+          borderColor: '#818cf8',
+          borderWidth: 2.5,
+          backgroundColor: grad,
+          fill: true,
+          tension: 0.4,
+          pointRadius: 3,
+          pointBackgroundColor: '#818cf8',
+          pointHoverRadius: 5
+        }]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        plugins: { legend: { display: false }, tooltip: { mode: 'index', intersect: false, padding: 10 } },
+        scales: {
+          x: { grid: { display: false }, ticks: { maxTicksLimit: 8, maxRotation: 0 } },
+          y: { grid: { color: 'rgba(255,255,255,0.05)' }, beginAtZero: true, ticks: { precision: 0 } }
+        },
+        animation: { duration: 900 }
+      }
+    });
+  }
+
+  /* ── Feature Bar Chart ── */
+  function buildFeatureChart(featureStats) {
+    const ctx = document.getElementById('feature-chart').getContext('2d');
+    if (featureChart) featureChart.destroy();
+
+    const sorted = Object.entries(featureStats).sort((a,b) => b[1]-a[1]).slice(0, 8);
+    const labels = sorted.map(([k]) => k.replace(/_/g,' '));
+    const values = sorted.map(([,v]) => v);
+    const colors = ['#818cf8','#a78bfa','#60a5fa','#34d399','#f59e0b','#ef4444','#ec4899','#14b8a6'];
+
+    featureChart = new Chart(ctx, {
+      type: 'bar',
+      data: {
+        labels,
+        datasets: [{
+          label: 'Count',
+          data: values,
+          backgroundColor: colors.map(c => c + 'cc'),
+          borderColor: colors,
+          borderWidth: 1.5,
+          borderRadius: 6
+        }]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false, indexAxis: 'y',
+        plugins: { legend: { display: false }, tooltip: { padding: 10 } },
+        scales: {
+          x: { grid: { color: 'rgba(255,255,255,0.04)' }, ticks: { precision: 0 } },
+          y: { grid: { display: false }, ticks: { font: { size: 11 } } }
+        },
+        animation: { duration: 800 }
+      }
+    });
+  }
+
+  /* ── Feature List ── */
+  function renderFeatureList(featureStats) {
+    const container = document.getElementById('feature-stats-list');
+    const sorted = Object.entries(featureStats).sort((a,b) => b[1]-a[1]).slice(0, 10);
+    if (!sorted.length) {
+      container.innerHTML = '<div class="empty-state"><i class="fas fa-layer-group"></i><h3>No Data Yet</h3><p>Scan some URLs to see feature stats</p></div>';
+      return;
+    }
+    const max = sorted[0][1] || 1;
+    container.innerHTML = sorted.map(([key, count], i) => `
+      <div class="feature-item">
+        <div class="feature-rank">#${i+1}</div>
+        <div class="feature-info">
+          <div class="feature-name">${key.replace(/_/g,' ')}</div>
+          <div class="feature-bar-bg"><div class="feature-bar-fill" data-width="${(count/max*100).toFixed(1)}"></div></div>
+        </div>
+        <div class="feature-count">${count}</div>
+      </div>
+    `).join('');
+    // Animate bars on next frame
+    requestAnimationFrame(() => {
+      document.querySelectorAll('.feature-bar-fill').forEach(el => {
+        el.style.width = el.dataset.width + '%';
+      });
+    });
+  }
+
+  /* ── History Table ── */
+  function renderTable(history) {
+    const tbody = document.getElementById('history-table-body');
+    if (!history.length) {
+      tbody.innerHTML = `<tr><td colspan="5"><div class="empty-state">
+        <i class="fas fa-database"></i><h3>No Scan History</h3><p>Scanned URLs will appear here</p>
+      </div></td></tr>`;
+      return;
+    }
+    tbody.innerHTML = [...history].reverse().slice(0, 100).map(entry => {
+      const pct = entry.risk_percentage || 0;
+      const activeFeatures = Object.entries(entry.features || {}).filter(([,v]) => v).map(([k]) => k.replace(/_/g,' '));
+      return `
+        <tr>
+          <td class="ts-cell">${formatDate(entry.timestamp)}</td>
+          <td class="url-cell" title="${entry.url}">${entry.url}</td>
+          <td><strong>${pct}%</strong></td>
+          <td><span class="risk-badge ${getRiskClass(pct)}">${getRiskLabel(pct)}</span></td>
+          <td>
+            ${activeFeatures.length
+              ? `<span class="features-pill" title="${activeFeatures.join(', ')}"><i class="fas fa-tag"></i>${activeFeatures.length} flags</span>`
+              : '<span style="color:var(--muted);font-size:12px;">None</span>'
+            }
+          </td>
+        </tr>
+      `;
+    }).join('');
+  }
+
+  /* ── Stats update ── */
+  function updateStats(stats, total) {
+    const high = stats.high_risk || 0;
+    const med  = stats.medium_risk || 0;
+    const low  = stats.low_risk || 0;
+
+    animateCounter(document.getElementById('total-scans'), total);
+    animateCounter(document.getElementById('high-risk-count'), high);
+    animateCounter(document.getElementById('medium-risk-count'), med);
+    animateCounter(document.getElementById('low-risk-count'), low);
+
+    const pHigh = total ? Math.round(high/total*100) : 0;
+    const pMed  = total ? Math.round(med/total*100) : 0;
+    const pLow  = total ? Math.round(low/total*100) : 0;
+
+    document.getElementById('high-risk-percentage').textContent   = total ? `(${pHigh}%)` : '';
+    document.getElementById('medium-risk-percentage').textContent = total ? `(${pMed}%)` : '';
+    document.getElementById('low-risk-percentage').textContent    = total ? `(${pLow}%)` : '';
+
+    setTimeout(() => {
+      document.getElementById('high-risk-bar').style.width   = pHigh + '%';
+      document.getElementById('medium-risk-bar').style.width = pMed + '%';
+      document.getElementById('low-risk-bar').style.width    = pLow + '%';
+    }, 100);
+  }
+
+  /* ── Load data ── */
+  async function loadDashboardData() {
+    const btn = document.getElementById('refresh-btn');
+    btn.classList.add('spinning');
+
+    try {
+      const res = await fetch('/get-history');
+      if (!res.ok) throw new Error(`Server error: ${res.status}`);
+      const data = await res.json();
+
+      historyData = data.history || [];
+      const stats = data.statistics || {};
+      const featureStats = data.feature_stats || {};
+      const total = stats.total_scans || 0;
+
+      updateStats(stats, total);
+      buildRiskChart(stats.high_risk || 0, stats.medium_risk || 0, stats.low_risk || 0);
+      buildTrendChart(stats.by_date || {});
+      buildFeatureChart(featureStats);
+      renderFeatureList(featureStats);
+      renderTable(historyData);
+
+    } catch (err) {
+      showError('Failed to load dashboard data: ' + err.message);
+      // Still render empty charts
+      buildRiskChart(0, 0, 0);
+      buildTrendChart({});
+      buildFeatureChart({});
+    } finally {
+      btn.classList.remove('spinning');
+    }
+  }
+
+  /* ── CSV Export ── */
+  document.getElementById('export-csv').addEventListener('click', () => {
+    if (!historyData.length) return alert('No data to export.');
+    const rows = historyData.map(e => ({
+      Timestamp: e.timestamp,
+      URL: e.url,
+      Risk: e.risk_percentage + '%',
+      Features: Object.entries(e.features||{}).filter(([,v])=>v).map(([k])=>k).join('; ')
+    }));
+    const csv = [Object.keys(rows[0]).join(','), ...rows.map(r => Object.values(r).map(v=>`"${v}"`).join(','))].join('\n');
+    const a = document.createElement('a');
+    a.href = 'data:text/csv,' + encodeURIComponent(csv);
+    a.download = 'linksniff_history.csv';
+    a.click();
+  });
+
+  /* ── PDF Export (jsPDF) ── */
+  document.getElementById('export-pdf').addEventListener('click', () => {
+    if (typeof jspdf === 'undefined' && typeof jsPDF === 'undefined') {
+      alert('PDF library not loaded. Please check /static/js/jspdf.min.js');
+      return;
+    }
+    const { jsPDF } = window.jspdf || window;
+    const doc = new jsPDF({ orientation: 'landscape' });
+    doc.setFontSize(16);
+    doc.text('LinkSniff - Scan History Report', 14, 18);
+    doc.setFontSize(10);
+    doc.text(`Generated: ${new Date().toLocaleString()}`, 14, 26);
+    let y = 35;
+    const headers = ['Timestamp', 'URL', 'Risk %', 'Level'];
+    headers.forEach((h, i) => { doc.text(h, 14 + i * 65, y); });
+    y += 7;
+    doc.setLineWidth(0.3);
+    doc.line(14, y, 283, y);
+    y += 5;
+    historyData.slice(-50).forEach(e => {
+      if (y > 195) { doc.addPage(); y = 20; }
+      const row = [e.timestamp, e.url.slice(0, 50), e.risk_percentage + '%', e.risk_percentage >= 70 ? 'HIGH' : e.risk_percentage >= 40 ? 'MEDIUM' : 'LOW'];
+      row.forEach((v, i) => doc.text(String(v), 14 + i * 65, y));
+      y += 7;
+    });
+    doc.save('linksniff_report.pdf');
+  });
+
+  /* ── Init ── */
+  loadDashboardData();
+</script>
+</body>
+</html>

@@ -1,0 +1,7 @@
+Flask
+flask-cors
+PyPDF2
+tldextract
+requests
+scikit-learn
+numpy

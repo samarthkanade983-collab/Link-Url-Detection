@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PDF Viewer - linksniff</title>
+  <link rel="stylesheet" href="/static/css/styles.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.10.377/pdf.min.js"></script>
+  <style>
+    .pdf-viewer-layout {
+      display: flex;
+      flex-direction: column;
+      height: calc(100vh - 120px);
+    }
+    .pdf-toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 20px;
+      margin-bottom: 15px;
+      border-radius: var(--border-radius);
+      border: 1px solid;
+    }
+    .light-mode .pdf-toolbar {
+      background-color: var(--card-light);
+      border-color: var(--border-light);
+    }
+    .dark-mode .pdf-toolbar {
+      background-color: var(--card-dark);
+      border-color: var(--border-dark);
+    }
+    .toolbar-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .pdf-canvas-wrapper {
+      flex: 1;
+      overflow: auto;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      border: 1px solid;
+      border-radius: var(--border-radius);
+      padding: 20px;
+    }
+    .light-mode .pdf-canvas-wrapper {
+      background-color: #e9ecef;
+      border-color: var(--border-light);
+    }
+    .dark-mode .pdf-canvas-wrapper {
+      background-color: #1a1a1a;
+      border-color: var(--border-dark);
+    }
+    #pdf-canvas {
+      box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+      max-width: 100%;
+    }
+    .page-indicator {
+      font-weight: 600;
+    }
+  </style>
+</head>
+<body class="dark-mode">
+  <canvas id="particles-canvas"></canvas>
+  
+  <div class="container">
+    <div class="header">
+      <div class="title-container">
+        <h1>linksniff PDF Viewer</h1>
+        <p>Interactive Link Highlighting</p>
+      </div>
+      
+      <div class="nav-container">
+        <a href="/" class="nav-button">
+          <i class="fas fa-home"></i> Home
+        </a>
+        <a href="/dashboard" class="nav-button">
+          <i class="fas fa-chart-bar"></i> Dashboard
+        </a>
+        <button id="themeToggle" class="theme-toggle">☀️</button>
+      </div>
+    </div>
+
+    <div class="pdf-viewer-layout">
+      <div class="pdf-toolbar">
+        <div class="toolbar-group">
+          <button id="prev-page" class="btn btn-outline" style="padding: 8px 12px;">
+            <i class="fas fa-chevron-left"></i>
+          </button>
+          <span class="page-indicator">
+            Page <span id="page-num">1</span> of <span id="page-count">0</span>
+          </span>
+          <button id="next-page" class="btn btn-outline" style="padding: 8px 12px;">
+            <i class="fas fa-chevron-right"></i>
+          </button>
+        </div>
+        
+        <div class="toolbar-group">
+          <button id="zoom-out" class="btn btn-outline" style="padding: 8px 12px;">
+            <i class="fas fa-search-minus"></i>
+          </button>
+          <button id="zoom-in" class="btn btn-outline" style="padding: 8px 12px;">
+            <i class="fas fa-search-plus"></i>
+          </button>
+        </div>
+
+        <div class="toolbar-group">
+          <button id="download-report" class="btn btn-primary" style="padding: 8px 15px;">
+            <i class="fas fa-file-pdf"></i> Export Report
+          </button>
+        </div>
+      </div>
+
+      <div class="pdf-canvas-wrapper">
+        <div id="loading-indicator" style="text-align: center; display: none;">
+          <i class="fas fa-spinner fa-spin fa-3x" style="color: var(--primary); margin-bottom: 10px;"></i>
+          <p>Loading document...</p>
+        </div>
+        <div id="error-message" class="error-message" style="display: none;"></div>
+        <canvas id="pdf-canvas"></canvas>
+      </div>
+    </div>
+    
+    <div id="pdf-controls" style="display: none;"></div>
+  </div>
+
+  <script src="/static/js/pdf-viewer.js"></script>
+  <script>
+    // Set PDF.js worker source
+    pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.10.377/pdf.worker.min.js';
+
+    document.addEventListener('DOMContentLoaded', function() {
+      // Theme toggle
+      const themeToggle = document.getElementById('themeToggle');
+      themeToggle.addEventListener('click', function() {
+        const body = document.body;
+        if (body.classList.contains('dark-mode')) {
+          body.classList.remove('dark-mode');
+          body.classList.add('light-mode');
+          themeToggle.textContent = '🌙';
+        } else {
+          body.classList.remove('light-mode');
+          body.classList.add('dark-mode');
+          themeToggle.textContent = '☀️';
+        }
+      });
+
+      // Load results and data from localStorage
+      const results = localStorage.getItem('pdfAnalysisResults');
+      const pdfBase64 = localStorage.getItem('pdfData');
+
+      if (results && pdfBase64) {
+        try {
+          const parsedResults = JSON.parse(results);
+          highlightedLinks = parsedResults.url_analysis || [];
+          
+          // Convert base64 back to array buffer
+          const base64Data = pdfBase64.split(',')[1] || pdfBase64;
+          const binaryString = window.atob(base64Data);
+          const len = binaryString.length;
+          const bytes = new Uint8Array(len);
+          for (let i = 0; i < len; i++) {
+            bytes[i] = binaryString.charCodeAt(i);
+          }
+          
+          loadPDF(bytes.buffer);
+        } catch (e) {
+          console.error("Error loading PDF from localStorage:", e);
+          document.getElementById('error-message').textContent = 'Error parsing PDF data.';
+          document.getElementById('error-message').style.display = 'block';
+        }
+      } else {
+        document.getElementById('error-message').textContent = 'No scanned PDF data found. Please go back and scan a PDF first.';
+        document.getElementById('error-message').style.display = 'block';
+      }
+    });
+
+    // Helper function for report downloading, triggered by pdf-viewer.js
+    window.addEventListener('message', function(event) {
+      if (event.data.type === 'generateReport') {
+        // Handle report generations
+        alert("Exporting report...");
+      }
+    });
+  </script>
+</body>
+</html>
